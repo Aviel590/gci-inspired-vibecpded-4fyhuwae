@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Button Incremental (v0.1 Alpha)</title>
+  <script src="https://cdn.jsdelivr.net/npm/break_infinity.js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 12px;
+      gap: 12px;
+    }
+
+    #top-bar {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: stretch;
+    }
+    .stat-card {
+      background: #161b22;
+      border: 2px solid #30363d;
+      box-shadow: 0 3px 0 #010409;
+      border-radius: 4px;
+      padding: 6px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .stat-label { font-size: 10px; letter-spacing: 0.08em; color: #58a6ff; font-weight: bold; }
+    .stat-value { font-size: 16px; font-weight: bold; color: #f0f6fc; }
+
+    #xp-card {
+      position: relative;
+      background: #161b22;
+      border: 2px solid #30363d;
+      box-shadow: 0 3px 0 #010409;
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+    }
+    #xp-fill {
+      position: absolute;
+      top: 0; left: 0;
+      height: 100%;
+      width: 0%;
+      background: #1f6feb;
+      border-right: 2px solid #79c0ff;
+      transition: width 0.08s ease-out;
+    }
+    #xp-content {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    #workspace {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    #sidebar {
+      display: flex;
+      flex-direction: column;
+      background: #161b22;
+      border: 2px solid #30363d;
+      box-shadow: 0 4px 0 #010409;
+      border-radius: 4px;
+      padding: 10px;
+      min-height: 0;
+    }
+    #sidebar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #21262d;
+      gap: 6px;
+    }
+    #layer-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+    .tab-btn {
+      background: #1f6feb;
+      color: #ffffff;
+      border: 2px solid #79c0ff;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #buy-all-btn {
+      background: #21262d;
+      color: #f0f6fc;
+      border: 2px solid #30363d;
+      box-shadow: 0 2px 0 #010409;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #buy-all-btn:hover { background: #30363d; border-color: #58a6ff; }
+    #buy-all-btn:active { transform: translateY(2px); box-shadow: none; }
+
+    #upgrades {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .upgrade-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      background: #0d1117;
+      color: #e6edf3;
+      border: 2px solid #30363d;
+      box-shadow: 0 3px 0 #010409;
+      border-radius: 4px;
+      padding: 9px 11px;
+      cursor: pointer;
+    }
+    .upgrade-btn:hover:not(:disabled) { border-color: #58a6ff; background: #131b26; }
+    .upgrade-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+    .upgrade-btn:disabled { opacity: 0.45; box-shadow: none; cursor: not-allowed; }
+
+    .upg-top { width: 100%; display: flex; justify-content: space-between; font-weight: bold; font-size: 13px; margin-bottom: 3px; }
+    .upg-lv { color: #58a6ff; font-size: 11px; }
+    .upg-desc { font-size: 11px; color: #8b949e; margin-bottom: 5px; line-height: 1.3; }
+    .upg-cost { font-size: 11px; font-weight: bold; color: #79c0ff; }
+
+    #arena-container {
+      position: relative;
+      background: #090c10;
+      border: 2px solid #30363d;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    #gameCanvas { display: block; width: 100%; height: 100%; }
+
+    #tester-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 2px solid #21262d;
+      font-size: 11px;
+      color: #8b949e;
+    }
+    .tester-btns { display: flex; gap: 6px; }
+    .tester-btns button {
+      background: #21262d;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .tester-btns button:hover { border-color: #58a6ff; }
+    #reset-btn:hover { border-color: #f85149; color: #f85149; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header id="top-bar">
+      <div class="stat-card">
+        <span class="stat-label">PRESSES</span>
+        <span class="stat-value" id="press-count">0</span>
+      </div>
+
+      <div id="xp-card">
+        <div id="xp-fill"></div>
+        <div id="xp-content">
+          <span><strong>Level <span id="level-count">1</span></strong> (<span id="level-mult">1.00</span>x Touch)</span>
+          <span><span id="xp-cur">0</span> / <span id="xp-req">10</span> XP (+<span id="xp-gain">1</span>/touch)</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">ARENA &bull; <span style="color:#f59e0b;">v0.1 ALPHA</span></span>
+        <span class="stat-value"><span id="active-panels">1</span>/<span id="max-panels">1</span> &bull; +<span id="touch-val">1</span></span>
+      </div>
+    </header>
+
+    <main id="workspace">
+      <aside id="sidebar">
+        <div id="sidebar-header">
+          <div id="layer-tabs">
+            <button class="tab-btn active">Base Upgrades</button>
+          </div>
+          <button id="buy-all-btn">Buy All</button>
+        </div>
+        <div id="upgrades"></div>
+
+        <!-- Alpha Tester Controls -->
+        <div id="tester-footer">
+          <span id="save-status">Auto-save ready</span>
+          <div class="tester-btns">
+            <button id="save-btn">Save</button>
+            <button id="reset-btn">Hard Reset</button>
+          </div>
+        </div>
+      </aside>
+
+      <section id="arena-container">
+        <canvas id="gameCanvas"></canvas>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const arena = document.getElementById("arena-container");
+
+    function resize() {
+      canvas.width = arena.clientWidth;
+      canvas.height = arena.clientHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function fmt(num) {
+      if (num.lt(1000)) return num.floor().toString();
+      if (num.lt(1e6)) return num.floor().toNumber().toLocaleString();
+      return num.toExponential(2).replace("+", "");
+    }
+
+    const game = {
+      presses: new Decimal(0),
+      xp: new Decimal(0),
+      level: 1,
+      panels: [],
+      isMouseDown: false,
+      upgrades: [
+        {
+          id: "touchValue",
+          name: "Touch Value",
+          desc: "+100% presses/touch (+100% every 50 lvs)",
+          level: 0,
+          maxLevel: 700,
+          getCost(lv) {
+            return new Decimal(10).mul(1 + lv).mul(Decimal.pow(1.12, lv)).floor();
+          }
+        },
+        {
+          id: "morePanels",
+          name: "More Panels",
+          desc: "2x active panels in the arena",
+          level: 0,
+          maxLevel: 5,
+          getCost(lv) {
+            return new Decimal(50).mul(1 + lv).mul(Decimal.pow(10, lv)).floor();
+          }
+        },
+        {
+          id: "touchMult",
+          name: "Touch Multiplier",
+          desc: "25% compounding bonus presses per touch",
+          level: 0,
+          maxLevel: 50,
+          getCost(lv) {
+            return new Decimal(150).mul(1 + lv).mul(Decimal.pow(1.45, lv)).floor();
+          }
+        },
+        {
+          id: "xpBoost",
+          name: "XP",
+          desc: "25% compounding XP gain per touch",
+          level: 0,
+          maxLevel: 250,
+          getCost(lv) {
+            return new Decimal(1000).mul(1 + lv).mul(Decimal.pow(1.1, lv)).floor();
+          }
+        }
+      ]
+    };
+
+    // --- LEVEL FORMULAS ---
+    function getXPRequired(lv) {
+      return new Decimal(10).mul(Decimal.pow(1.35, lv - 1)).floor();
+    }
+
+    function getLevelTouchMult() {
+      return Decimal.pow(1.15, game.level - 1);
+    }
+
+    function checkLevelUp() {
+      let req = getXPRequired(game.level);
+      while (game.xp.gte(req)) {
+        game.xp = game.xp.sub(req);
+        game.level += 1;
+        req = getXPRequired(game.level);
+      }
+    }
+
+    // --- UPGRADE FORMULAS ---
+    function getTouchValue() {
+      const lv = game.upgrades[0].level;
+      const milestoneBonuses = Math.floor(lv / 50);
+      const mult = Decimal.pow(1.25, game.upgrades[2].level);
+      return new Decimal(1 + lv + milestoneBonuses).mul(mult).mul(getLevelTouchMult());
+    }
+
+    function getTargetPanelCount() {
+      return Math.pow(2, game.upgrades[1].level);
+    }
+
+    function getXPGain() {
+      return Decimal.pow(1.25, game.upgrades[3].level);
+    }
+
+    function getPanelSize() {
+      const count = getTargetPanelCount();
+      if (count <= 4) return { width: 104, height: 42 };
+      if (count <= 8) return { width: 88, height: 36 };
+      if (count <= 16) return { width: 74, height: 32 };
+      return { width: 62, height: 28 };
+    }
+
+    // --- ZERO-OVERLAP SPAWNER ---
+    function getRandomFreePosition(ignorePanel = null) {
+      const size = getPanelSize();
+      const gap = 10;
+      const pad = 14;
+      const cellW = size.width + gap;
+      const cellH = size.height + gap;
+
+      const cols = Math.max(1, Math.floor((canvas.width - pad * 2) / cellW));
+      const rows = Math.max(1, Math.floor((canvas.height - pad * 2) / cellH));
+
+      const freeCells = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cx = pad + c * cellW;
+          const cy = pad + r * cellH;
+          const occupied = game.panels.some(other => {
+            if (other === ignorePanel) return false;
+            return (
+              cx < other.x + size.width + gap &&
+              cx + size.width + gap > other.x &&
+              cy < other.y + size.height + gap &&
+              cy + size.height + gap > other.y
+            );
+          });
+          if (!occupied) freeCells.push({ x: cx, y: cy });
+        }
+      }
+
+      if (freeCells.length > 0) {
+        return freeCells[Math.floor(Math.random() * freeCells.length)];
+      }
+      return {
+        x: pad + Math.random() * Math.max(5, canvas.width - size.width - pad * 2),
+        y: pad + Math.random() * Math.max(5, canvas.height - size.height - pad * 2)
+      };
+    }
+
+    function syncPanels() {
+      const needed = getTargetPanelCount();
+      while (game.panels.length < needed) {
+        const pos = getRandomFreePosition();
+        game.panels.push({ x: pos.x, y: pos.y });
+      }
+    }
+
+    // --- INSTANT PANEL PRESS ---
+    function pressPanel(p) {
+      game.presses = game.presses.add(getTouchValue());
+      game.xp = game.xp.add(getXPGain());
+      checkLevelUp();
+
+      const nextPos = getRandomFreePosition(p);
+      p.x = nextPos.x;
+      p.y = nextPos.y;
+    }
+
+    // --- SHOP & BUY ALL ---
+    function buyUpgrade(index) {
+      const upg = game.upgrades[index];
+      if (upg.level >= upg.maxLevel) return false;
+
+      const cost = upg.getCost(upg.level);
+      if (game.presses.gte(cost)) {
+        game.presses = game.presses.sub(cost);
+        upg.level += 1;
+        syncPanels();
+        renderShop();
+        return true;
+      }
+      return false;
+    }
+
+    function buyAllUpgrades() {
+      let boughtAny = true;
+      while (boughtAny) {
+        boughtAny = false;
+        for (let i = 0; i < game.upgrades.length; i++) {
+          if (buyUpgrade(i)) boughtAny = true;
+        }
+      }
+    }
+
+    document.getElementById("buy-all-btn").addEventListener("click", buyAllUpgrades);
+
+    function renderShop() {
+      const container = document.getElementById("upgrades");
+      container.innerHTML = "";
+
+      game.upgrades.forEach((upg, index) => {
+        const isMax = upg.level >= upg.maxLevel;
+        const btn = document.createElement("button");
+        btn.className = "upgrade-btn";
+        btn.id = `upg-btn-${index}`;
+        btn.addEventListener("click", () => buyUpgrade(index));
+        btn.innerHTML = `
+          <div class="upg-top">
+            <span>${upg.name}</span>
+            <span class="upg-lv">${upg.level}/${upg.maxLevel}</span>
+          </div>
+          <div class="upg-desc">${upg.desc}</div>
+          <div class="upg-cost">${isMax ? "MAXED" : `Cost: <span id="upg-cost-${index}">0</span>`}</div>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    // --- CLICK & HOLD-SWEEP DETECTION ---
+    function checkPointerHit(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = clientX - rect.left;
+      const mouseY = clientY - rect.top;
+      const size = getPanelSize();
+
+      for (let i = game.panels.length - 1; i >= 0; i--) {
+        const p = game.panels[i];
+        if (
+          mouseX >= p.x &&
+          mouseX <= p.x + size.width &&
+          mouseY >= p.y &&
+          mouseY <= p.y + size.height
+        ) {
+          pressPanel(p);
+          break;
+        }
+      }
+    }
+
+    canvas.addEventListener("mousedown", (e) => {
+      game.isMouseDown = true;
+      checkPointerHit(e.clientX, e.clientY);
+    });
+    window.addEventListener("mouseup", () => { game.isMouseDown = false; });
+    canvas.addEventListener("mousemove", (e) => {
+      if (game.isMouseDown) checkPointerHit(e.clientX, e.clientY);
+    });
+
+    // --- DRAW ARENA GRID ---
+    function drawArenaGrid() {
+      ctx.strokeStyle = "rgba(48, 54, 61, 0.25)";
+      ctx.lineWidth = 1;
+      const step = 40;
+      for (let x = step; x < canvas.width; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = step; y < canvas.height; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+    }
+
+    // --- MAIN LOOP ---
+    function gameLoop() {
+      if (canvas.width !== arena.clientWidth || canvas.height !== arena.clientHeight) {
+        resize();
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawArenaGrid();
+
+      const size = getPanelSize();
+
+      game.panels.forEach(p => {
+        ctx.fillStyle = "#1158c7";
+        ctx.fillRect(p.x, p.y + 4, size.width, size.height);
+
+        ctx.fillStyle = "#2f81f7";
+        ctx.fillRect(p.x, p.y, size.width, size.height);
+
+        ctx.strokeStyle = "#79c0ff";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(p.x, p.y, size.width, size.height);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`+${fmt(getTouchValue())}`, p.x + size.width / 2, p.y + size.height / 2, size.width - 8);
+      });
+
+      // Update Top Bar
+      document.getElementById("press-count").innerText = fmt(game.presses);
+      const reqXP = getXPRequired(game.level);
+      const pct = Math.min(100, game.xp.div(reqXP).mul(100).toNumber());
+      document.getElementById("xp-fill").style.width = `${pct}%`;
+      document.getElementById("level-count").innerText = game.level;
+      document.getElementById("level-mult").innerText = getLevelTouchMult().lt(1000)
+        ? getLevelTouchMult().toFixed(2)
+        : fmt(getLevelTouchMult());
+      document.getElementById("xp-cur").innerText = fmt(game.xp);
+      document.getElementById("xp-req").innerText = fmt(reqXP);
+      document.getElementById("xp-gain").innerText = fmt(getXPGain());
+      document.getElementById("active-panels").innerText = game.panels.length;
+      document.getElementById("max-panels").innerText = game.panels.length;
+      document.getElementById("touch-val").innerText = fmt(getTouchValue());
+
+      // Update Upgrades Affordability
+      game.upgrades.forEach((upg, index) => {
+        const btn = document.getElementById(`upg-btn-${index}`);
+        if (!btn) return;
+        if (upg.level >= upg.maxLevel) {
+          btn.disabled = true;
+        } else {
+          const cost = upg.getCost(upg.level);
+          const costSpan = document.getElementById(`upg-cost-${index}`);
+          if (costSpan) costSpan.innerText = fmt(cost);
+          btn.disabled = game.presses.lt(cost);
+        }
+      });
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    renderShop();
+    syncPanels();
+    gameLoop();
+
+    // --- ALPHA SAVE / LOAD / RESET SYSTEM ---
+    const SAVE_KEY = "button_incremental_alpha_v1";
+
+    function saveGame() {
+      const data = {
+        presses: game.presses.toString(),
+        xp: game.xp.toString(),
+        level: game.level,
+        upgradeLevels: game.upgrades.map(u => u.level)
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      const status = document.getElementById("save-status");
+      if (status) {
+        status.innerText = "Saved!";
+        setTimeout(() => { status.innerText = "Auto-save on"; }, 1500);
+      }
+    }
+
+    function loadGame() {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      try {
+        const data = JSON.parse(raw);
+        game.presses = new Decimal(data.presses || 0);
+        game.xp = new Decimal(data.xp || 0);
+        game.level = data.level || 1;
+        if (Array.isArray(data.upgradeLevels)) {
+          data.upgradeLevels.forEach((lv, i) => {
+            if (game.upgrades[i]) game.upgrades[i].level = lv;
+          });
+        }
+        syncPanels();
+        renderShop();
+      } catch (e) {
+        console.warn("Save load skipped:", e);
+      }
+    }
+
+    function hardReset() {
+      if (!confirm("Reset all Alpha progress back to 0?")) return;
+      localStorage.removeItem(SAVE_KEY);
+      game.presses = new Decimal(0);
+      game.xp = new Decimal(0);
+      game.level = 1;
+      game.upgrades.forEach(u => { u.level = 0; });
+      game.panels = [];
+      syncPanels();
+      renderShop();
+    }
+
+    document.getElementById("save-btn").addEventListener("click", saveGame);
+    document.getElementById("reset-btn").addEventListener("click", hardReset);
+
+    // Load existing save on start & auto-save every 10 seconds
+    loadGame();
+    setInterval(saveGame, 10000);
+  </script>
+</body>
+</html>
